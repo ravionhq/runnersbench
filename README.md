@@ -132,6 +132,9 @@ install its GitHub App on this repo's account, then add an entry to
   `depot`, `flamewill`, `namespace` or `groundbox`; the workflow has matching
   steps), and `docker_cache_url` points `type=gha` at a provider's own cache
   server. `depot_project` is the Depot project that holds the build cache.
+- `"label_id": true` appends `/id=<run id>-<attempt>-<job>-<index>` to the
+  label, so every job asks for its own runner. Ravion needs this: it serves one
+  runner per label and fails jobs that share one.
 - `"docker": false` skips the Docker build jobs for a runner with no Docker
   daemon.
 - The top-level `compliance` object holds each provider's SOC 2 and ISO 27001

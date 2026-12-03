@@ -14,6 +14,7 @@
     "luxor": {"soc2": "In progress", "note": "Its parent company, Luxor Technology, has a SOC 2 Type II report.", "source": "https://luxor.ai/company/security"},
     "monkci": {"soc2": "Type I", "iso27001": true, "source": "https://monkci.com/docs/faq"},
     "namespace": {"soc2": "Type II", "source": "https://trust.namespace.so/"},
+    "ravion": {"soc2": "Type II", "source": "https://www.ravion.com/security"},
     "starsling": {"soc2": "In progress", "note": "ISO 27001 is also in progress.", "source": "https://docs.starsling.dev/security/compliance"},
     "ubicloud": {"soc2": "Type II", "source": "https://www.ubicloud.com/docs/security/overview"},
     "warpbuild": {"soc2": "Type II", "source": "https://trust.warpbuild.com/"}
@@ -191,6 +192,19 @@
       "enabled": true,
       "notes": "run.cloud. Ubuntu 24.04, 4 vCPU, 16 GB, one fresh Firecracker microVM per job, restored from a prewarmed snapshot. Billed per second as sandbox usage: $0.00000492 per physical core-second (one core is two vCPUs) plus $0.00000083175 per GiB-second.",
       "pricing_source": "https://run.cloud/pricing"
+    },
+    {
+      "provider": "ravion",
+      "name": "Ravion",
+      "label": "ravion/ee=runnersbench/type=sandbox/cpu=4/memory=16/disk_cache=off",
+      "label_id": true,
+      "arch": "x64",
+      "price_per_minute": 0.00635,
+      "billing": {"increment_seconds": 1},
+      "enabled": true,
+      "pricing_caveat": "Runners run in the customer's own AWS account, which AWS bills directly; the price adds that compute to Ravion's fee. Ravion's Team plan is pay as you go with 10,000 runner minutes a month included.",
+      "notes": "ravion.com. Ubuntu 24.04, 4 vCPU, 16 GiB, a fresh Firecracker microVM per job on EC2 hosts in us-east-2, with Ravion's disk cache off. Ravion's fee is $0.002 per minute, billed per second; AWS compute is the on-demand price of the same 4 vCPU and 16 GiB as an m8id.xlarge in us-east-2 ($0.26104 an hour, $0.00435 a minute). Hosts are shared by jobs, so the AWS part depends on how full they are. The label gets a unique id per job (label_id).",
+      "pricing_source": "https://www.ravion.com/pricing"
     },
     {
       "provider": "archil",

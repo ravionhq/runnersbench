@@ -115,7 +115,8 @@ jobs:
     if: ${{ fromJSON(needs.setup.outputs.github).include[0] }}
     # analyze.py matches this name against the GitHub API to get queue times.
     name: ${{ matrix.label }} (${{ matrix.rep }})
-    runs-on: ${{ matrix.label }}
+    # A runner with label_id gets a label unique to the job, for providers that serve one runner per label.
+    runs-on: ${{ matrix.label_id && format('{0}/id={1}-{2}-bench-{3}', matrix.label, github.run_id, github.run_attempt, strategy.job-index) || matrix.label }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -203,7 +204,7 @@ jobs:
     needs: setup
     if: ${{ fromJSON(needs.setup.outputs.docker).include[0] }}
     name: docker cold ${{ matrix.label }} (${{ matrix.rep }})
-    runs-on: ${{ matrix.label }}
+    runs-on: ${{ matrix.label_id && format('{0}/id={1}-{2}-docker-cold-{3}', matrix.label, github.run_id, github.run_attempt, strategy.job-index) || matrix.label }}
     timeout-minutes: 15
     # Depot authenticates with an OIDC token from GitHub.
     permissions:
@@ -257,7 +258,7 @@ jobs:
     needs: [setup, docker-cold]
     if: ${{ !cancelled() && fromJSON(needs.setup.outputs.docker).include[0] }}
     name: docker cached ${{ matrix.label }} (${{ matrix.rep }})
-    runs-on: ${{ matrix.label }}
+    runs-on: ${{ matrix.label_id && format('{0}/id={1}-{2}-docker-cached-{3}', matrix.label, github.run_id, github.run_attempt, strategy.job-index) || matrix.label }}
     timeout-minutes: 15
     # Depot authenticates with an OIDC token from GitHub.
     permissions:
