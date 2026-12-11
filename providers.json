@@ -291,6 +291,21 @@
     },
     {
       "provider": "ravion",
+      "name": "Ravion AWS Sandbox Metal (m8azn)",
+      "label": "ravion/ee=runnersbench-metal-azn-use2/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=off",
+      "docker_label": "ravion/ee=runnersbench-metal-azn-use2/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=docker",
+      "docker_cache": "ravion",
+      "label_id": true,
+      "arch": "x64",
+      "price_per_minute": 0.0068663,
+      "billing": {"increment_seconds": 1},
+      "enabled": true,
+      "pricing_caveat": "Runners run on AWS Spot instances (with On-Demand fallback) in your own AWS account, billed directly by AWS; the price adds a full host's share of 30-day average AWS Spot + EBS cost (which fluctuates, and an underfilled host costs more per job) to Ravion's $0.002/min fee. The first 10,000 runner minutes each month have no Ravion fee.",
+      "notes": "ravion.com. 4 vCPU, 16 GiB Firecracker microVM on m8azn.metal-12xl bare-metal EC2 Spot hosts (5.0 GHz AMD EPYC 9005, 48 physical cores, 192 GiB RAM, 2,000 GiB gp3 @ 80k IOPS / 2,000 MB/s) in us-east-2. Placeholder price uses $4.95504/hr * 30% Spot ($1.48651/hr) + $0.84932/hr gp3 / 8 jobs + $0.002/min pending exact host capacity.",
+      "pricing_source": "https://www.ravion.com/pricing"
+    },
+    {
+      "provider": "ravion",
       "name": "Ravion AWS EC2",
       "label": "ravion/ee=runnersbench-use2/type=ec2-spot/instance_size=m9g.xlarge/image=ubuntu-24/disk_cache=off",
       "docker_label": "ravion/ee=runnersbench-use2/type=ec2-spot/instance_size=m9g.xlarge/image=ubuntu-24/disk_cache=docker",
