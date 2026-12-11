@@ -120,7 +120,8 @@ jobs:
     if: ${{ fromJSON(needs.setup.outputs.github).include[0] }}
     # analyze.py matches this name against the GitHub API to get queue times.
     name: ${{ matrix.label }} (${{ matrix.rep }})
-    runs-on: ${{ matrix.label }}
+    # A runner with label_id gets a label unique to the job, for providers that serve one runner per label.
+    runs-on: ${{ matrix.label_id && format('{0}/id={1}-{2}-bench-{3}', matrix.label, github.run_id, github.run_attempt, strategy.job-index) || matrix.label }}
     timeout-minutes: 30
     permissions:
       contents: read
@@ -232,7 +233,9 @@ jobs:
     needs: setup
     if: ${{ fromJSON(needs.setup.outputs.docker).include[0] }}
     name: docker cold ${{ matrix.label }} (${{ matrix.rep }})
-    runs-on: ${{ matrix.label }}
+    # Ravion's docker_label ends in a disk_cache key; adding the rep gives the cold and cached jobs of one rep
+    # a kept disk of their own, which Ravion scopes to this run and attempt, so nothing carries over between runs.
+    runs-on: ${{ matrix.docker_cache == 'ravion' && format('{0}-{1}/id={2}-{3}-docker-cold-{4}', matrix.docker_label, matrix.rep, github.run_id, github.run_attempt, strategy.job-index) || (matrix.label_id && format('{0}/id={1}-{2}-docker-cold-{3}', matrix.label, github.run_id, github.run_attempt, strategy.job-index) || matrix.label) }}
     timeout-minutes: 30
     # Depot authenticates with an OIDC token from GitHub.
     permissions:
@@ -272,8 +275,8 @@ jobs:
         uses: depot/use-action@v1
         with:
           project: ${{ matrix.depot_project }}
-      # Namespace runners already point Docker at Namespace's remote builders, and Groundbox keeps the
-      # default builder's layers between jobs, so neither sets up a builder.
+      # Namespace runners already point Docker at Namespace's remote builders, and Groundbox and Ravion keep the
+      # default builder's layers between jobs, so none of them sets up a builder.
       - name: Cold build
         continue-on-error: true
         env:
@@ -289,7 +292,7 @@ jobs:
     needs: [setup, docker-cold]
     if: ${{ !cancelled() && fromJSON(needs.setup.outputs.docker).include[0] }}
     name: docker cached ${{ matrix.label }} (${{ matrix.rep }})
-    runs-on: ${{ matrix.label }}
+    runs-on: ${{ matrix.docker_cache == 'ravion' && format('{0}-{1}/id={2}-{3}-docker-cached-{4}', matrix.docker_label, matrix.rep, github.run_id, github.run_attempt, strategy.job-index) || (matrix.label_id && format('{0}/id={1}-{2}-docker-cached-{3}', matrix.label, github.run_id, github.run_attempt, strategy.job-index) || matrix.label) }}
     timeout-minutes: 30
     # Depot authenticates with an OIDC token from GitHub.
     permissions:
@@ -329,8 +332,8 @@ jobs:
         uses: depot/use-action@v1
         with:
           project: ${{ matrix.depot_project }}
-      # Namespace runners already point Docker at Namespace's remote builders, and Groundbox keeps the
-      # default builder's layers between jobs, so neither sets up a builder.
+      # Namespace runners already point Docker at Namespace's remote builders, and Groundbox and Ravion keep the
+      # default builder's layers between jobs, so none of them sets up a builder.
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
