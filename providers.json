@@ -261,47 +261,53 @@
     },
     {
       "provider": "ravion",
-      "name": "Ravion AWS Sandbox",
-      "label": "ravion/ee=runnersbench-use2/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=off",
-      "docker_label": "ravion/ee=runnersbench-use2/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=docker",
+      "name": "Ravion M8azn Sandbox Metal Ubuntu 24",
+      "label": "ravion/ee=rb-azn-635c-s24/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-24/disk_cache=off",
+      "docker_label": "ravion/ee=rb-azn-635c-s24/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-24/disk_cache=docker-azn-s24",
       "docker_cache": "ravion",
       "label_id": true,
       "arch": "x64",
-      "price_per_minute": 0.0043894,
-      "billing": {"increment_seconds": 1},
+      "price_per_minute": 0.0068663,
+      "billing": {
+        "increment_seconds": 1
+      },
       "enabled": true,
       "pricing_caveat": "Runners run on AWS Spot instances (with On-Demand fallback) in your own AWS account, billed directly by AWS; the price adds a full host's share of 30-day average AWS Spot + EBS cost (which fluctuates, and an underfilled host costs more per job) to Ravion's $0.002/min fee. The first 10,000 runner minutes each month have no Ravion fee.",
-      "notes": "ravion.com. Ubuntu 24.04, 4 vCPU, 16 GiB, a fresh Firecracker microVM per job on m8id.16xlarge EC2 Spot hosts (Intel Xeon 6, NVMe instance store, with On-Demand fallback) in us-east-2, with Ravion's High performance profile and disk cache off. The Docker build jobs use docker_label instead: each rep's cold and cached builds share a kept disk (disk_cache=docker-<rep>) that Ravion scopes to the run and attempt, so the cached build reuses the default builder's layers, as on Groundbox, and the cold build always starts empty. The guest boots 8 vCPUs with 5 online at start (which is why it reports 5) and can hot-online and borrow up to 8 (2× its booked 4 vCPUs) while the host has spare capacity (CPU auto-grow); on a fuller host it stays closer to its booked 4 vCPUs. Price: Ravion's fee of $0.002 a minute (billed per second; no base or seat fees; the first 10,000 runner minutes each month on Team have no Ravion fee), plus AWS Spot + EBS cost for one job's share of a full host using AWS Spot Instance Advisor's 30-day average savings in us-east-2 (https://aws.amazon.com/ec2/spot/instance-advisor/): an m8id.16xlarge is $4.17664 an hour on-demand with 67% Spot savings ($1.37829 an hour) plus $0.05534 an hour for its 130 GiB gp3 root volume at 6,000 IOPS and 500 MB/s ($1.43363 an hour total), and fits 10 of these jobs after Ravion's host reserve and host read cache (173 GiB of its 256 GiB, 16 GiB each): $0.14336 an hour, or $0.0023894 a minute. That makes $0.0043894 a minute in total. Spot prices fluctuate, Spot falls back to On-Demand when unavailable, and a host that isn't full costs more per job. The label gets a unique id per job (label_id).",
+      "notes": "Ubuntu 24.04. ravion.com. 4 vCPU, 16 GiB Firecracker microVM on m8azn.metal-12xl bare-metal EC2 Spot hosts (5.0 GHz AMD EPYC 9005, 48 physical cores, 192 GiB RAM, 2,000 GiB gp3 @ 80k IOPS / 2,000 MB/s) in us-east-2. Placeholder price uses $4.95504/hr * 30% Spot ($1.48651/hr) + $0.84932/hr gp3 / 8 jobs + $0.002/min pending exact host capacity.",
       "pricing_source": "https://www.ravion.com/pricing"
     },
     {
       "provider": "ravion",
-      "name": "Ravion AWS Sandbox Metal",
-      "label": "ravion/ee=runnersbench-metal-amd-use2/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=off",
-      "docker_label": "ravion/ee=runnersbench-metal-amd-use2/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=docker",
+      "name": "Ravion M8azn Sandbox Metal Ubuntu 26",
+      "label": "ravion/ee=rb-azn-635c-s26/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-26/disk_cache=off",
+      "docker_label": "ravion/ee=rb-azn-635c-s26/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-26/disk_cache=docker-azn-s26",
       "docker_cache": "ravion",
       "label_id": true,
       "arch": "x64",
-      "price_per_minute": 0.0047714,
-      "billing": {"increment_seconds": 1},
+      "price_per_minute": 0.0068663,
+      "billing": {
+        "increment_seconds": 1
+      },
       "enabled": true,
       "pricing_caveat": "Runners run on AWS Spot instances (with On-Demand fallback) in your own AWS account, billed directly by AWS; the price adds a full host's share of 30-day average AWS Spot + EBS cost (which fluctuates, and an underfilled host costs more per job) to Ravion's $0.002/min fee. The first 10,000 runner minutes each month have no Ravion fee.",
-      "notes": "ravion.com. The same 4 vCPU, 16 GiB Firecracker microVM as the Ravion AWS Sandbox entry, on m8a.metal-24xl / r8a.metal-24xl bare-metal EC2 Spot hosts (AMD EPYC 9005, 96 vCPU, with On-Demand fallback) in us-east-2. They have no instance store, so jobs run on a 2,000 GiB gp3 volume at 80,000 IOPS and 2,000 MB/s, with Ravion's High performance profile and disk cache off. The Docker build jobs use docker_label instead, as on the Ravion AWS Sandbox entry. The label gets a unique id per job (label_id). Price: Ravion's fee of $0.002 a minute (billed per second; no base or seat fees; the first 10,000 runner minutes each month on Team have no Ravion fee), plus AWS Spot + EBS cost for one job's share of a full host using AWS Spot Instance Advisor's 30-day average savings in us-east-2 (https://aws.amazon.com/ec2/spot/instance-advisor/): an m8a.metal-24xl is $5.84256 an hour on-demand with 69% Spot savings ($1.81119 an hour) plus $0.84932 an hour for its gp3 volume ($2.66051 an hour total), and it fits 16 of these jobs after Ravion's host reserve and host read cache (261 GiB of its 384 GiB, 16 GiB each): $0.16628 an hour, or $0.0027714 a minute. That makes $0.0047714 a minute in total (r8a.metal-24xl fallback is $0.00501 a minute at 20 jobs). Spot prices fluctuate, Spot falls back to On-Demand when unavailable, and a host that isn't full costs more per job.",
+      "notes": "Ubuntu 26.04. ravion.com. 4 vCPU, 16 GiB Firecracker microVM on m8azn.metal-12xl bare-metal EC2 Spot hosts (5.0 GHz AMD EPYC 9005, 48 physical cores, 192 GiB RAM, 2,000 GiB gp3 @ 80k IOPS / 2,000 MB/s) in us-east-2. Placeholder price uses $4.95504/hr * 30% Spot ($1.48651/hr) + $0.84932/hr gp3 / 8 jobs + $0.002/min pending exact host capacity.",
       "pricing_source": "https://www.ravion.com/pricing"
     },
     {
       "provider": "ravion",
-      "name": "Ravion AWS EC2",
-      "label": "ravion/ee=runnersbench-use2/type=ec2-spot/instance_size=m9gd.xlarge/image=ubuntu-24/disk_cache=off",
-      "docker_label": "ravion/ee=runnersbench-use2/type=ec2-spot/instance_size=m9gd.xlarge/image=ubuntu-24/disk_cache=docker",
+      "name": "Ravion M8azn EC2 Spot Ubuntu 24",
+      "label": "ravion/ee=rb-azn-635c-ec24/type=ec2-spot/instance_size=m8azn.xlarge/image=ubuntu-24/disk_cache=off",
+      "docker_label": "ravion/ee=rb-azn-635c-ec24/type=ec2-spot/instance_size=m8azn.xlarge/image=ubuntu-24/disk_cache=docker-azn-ec24",
       "docker_cache": "ravion",
       "label_id": true,
-      "arch": "arm64",
+      "arch": "x64",
       "price_per_minute": 0.0038305,
-      "billing": {"increment_seconds": 1},
+      "billing": {
+        "increment_seconds": 1
+      },
       "enabled": true,
       "pricing_caveat": "Runners run on dedicated AWS EC2 Spot instances in your own AWS account, billed directly by AWS; the price adds 30-day average AWS Spot + EBS cost (which fluctuates) to Ravion's $0.002/min fee. The first 10,000 runner minutes each month have no Ravion fee.",
-      "notes": "ravion.com. Ubuntu 24.04 (Ravion runner image), 4 vCPU, 16 GiB, 237 GB local NVMe SSD, a dedicated m9gd.xlarge EC2 Spot instance (AWS Graviton5 / Arm Neoverse-V3) per job in us-east-2 with disk cache off. Workspace, temp, and Docker use the local NVMe instance store. The Docker build jobs use docker_label instead: each rep's cold and cached builds share a kept disk (disk_cache=docker-<rep>) that Ravion scopes to the run and attempt, so the cached build reuses the default builder's layers, as on Groundbox, and the cold build always starts empty. The label gets a unique id per job (label_id). Price: Ravion's fee of $0.002 a minute (billed per second; no base or seat fees; the first 10,000 runner minutes each month on Team have no Ravion fee), plus AWS Spot + EBS cost for one m9gd.xlarge in us-east-2: $0.0838 an hour (30-day time-weighted regional average across us-east-2a/2b/2c from Nov 11 to Dec 11, 2026, ~67% off $0.2514 on-demand; cheapest zone us-east-2c averaged $0.0697) plus $0.02603 an hour for its 50 GiB gp3 root volume at 3,000 IOPS and 500 MB/s ($0.10983 an hour total, or $0.0018305 a minute). That makes $0.0038305 a minute in total. Spot prices fluctuate.",
+      "notes": "m8azn.xlarge EC2 Spot in us-east-2, Ubuntu 24.04. Baseline ARM price is a placeholder, not a measured M8azn cost.",
       "pricing_source": "https://www.ravion.com/pricing"
     },
     {
