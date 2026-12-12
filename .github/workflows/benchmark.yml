@@ -36,11 +36,12 @@ permissions:
   actions: read
 
 concurrency:
-  group: benchmark
+  group: benchmark-arm-apt-635c
   cancel-in-progress: false
 
 jobs:
   setup:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/tembo/parity-arm-apt' && github.run_attempt == 1 && inputs.providers == 'ravion' && inputs.platforms == 'arm64' && inputs.repetitions == '5' && inputs.benchmarks == 'apt_install' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -69,11 +70,7 @@ jobs:
               *) echo "::error::Unknown benchmark: $key"; exit 1 ;;
             esac
           done
-          # A partial run updates stored results, so it needs them even with force.
           stored='[]'
-          if { [ -n "$only" ] || [ "$FORCE" != true ]; } && git fetch -q --depth 1 origin gh-pages; then
-            stored=$(git ls-tree --name-only FETCH_HEAD "results/v$version/" | sed 's#.*/##; s#\.json$##' | jq -R . | jq -sc .)
-          fi
           matrix=$(jq -c --arg providers "$PROVIDERS" --arg platforms "$PLATFORMS" --argjson reps "$REPETITIONS" --argjson stored "$stored" --arg only "$only" '
             ($providers | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) as $wanted
             | ($platforms | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) as $wanted_platforms
@@ -84,14 +81,14 @@ jobs:
                 | select(($wanted_platforms | length) == 0 or ((if .os == "macos" then "macos" else .arch end) | IN($wanted_platforms[])))
                 # Labels may contain slashes, which artifact and file names do not allow.
                 | (.label | gsub("/"; "-")) as $slug
-                # A full run skips runners with stored results; a partial run only updates them.
-                | select(($slug | IN($stored[])) == ($only != ""))
+                | select(.label == "ravion/ee=rb-arm-apt-635c/type=ec2-spot/instance_size=m9gd.xlarge/image=ubuntu-24/disk_cache=off")
                 | . as $runner
                 | range(1; $reps + 1)
                 | $runner + {rep: ., slug: $slug}
               ]}' providers.json)
           if [ -n "$only" ]; then
-            echo "Re-running $only on runners with results at version $version, keeping their other results." >> "$GITHUB_STEP_SUMMARY"
+            jq -e '.include | length == 5' <<<"$matrix" >/dev/null
+            echo "Isolated $only results only; no stored scores or publication." >> "$GITHUB_STEP_SUMMARY"
           elif [ "$stored" != '[]' ]; then
             echo "Already benchmarked at version $version (run with force to repeat): $(jq -r 'join(", ")' <<<"$stored")" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -174,6 +171,12 @@ jobs:
           name: result-${{ matrix.slug }}-${{ matrix.rep }}
           path: ${{ runner.temp }}/result.json
           if-no-files-found: error
+      - name: Verify apt result and inspect image after measurement
+        run: |
+          jq -e '.only == ["apt_install"] and (.benchmarks | keys == ["apt_install"]) and (.benchmarks.apt_install | .manager == "apt" and (has("error") | not) and .seconds > .update_seconds and .update_seconds > 0)' "$RUNNER_TEMP/result.json"
+          cat /etc/ravion/runner-image-key
+          systemctl show ravion-prewarm.service -p Result -p ExecMainStartTimestamp -p ExecMainExitTimestamp
+          systemctl cat ravion-prewarm.service | grep -F 'binary-arm64_Packages'
       - name: Delete the cache
         if: ${{ always() && needs.setup.outputs.cache == 'true' }}
         env:
@@ -353,7 +356,7 @@ jobs:
   # jobs would otherwise hold this run, and every run queued behind it, for up to a day.
   watchdog:
     needs: setup
-    if: ${{ needs.setup.outputs.any == 'true' }}
+    if: ${{ needs.setup.outputs.any == 'true' && !needs.setup.outputs.only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 200
     permissions:
@@ -383,7 +386,7 @@ jobs:
 
   analyze:
     needs: [setup, bench, bench-buildkite, bench-circleci, docker-cached]
-    if: ${{ !cancelled() && needs.setup.outputs.any == 'true' }}
+    if: ${{ !cancelled() && needs.setup.outputs.any == 'true' && !needs.setup.outputs.only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

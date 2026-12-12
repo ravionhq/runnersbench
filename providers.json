@@ -292,8 +292,8 @@
     {
       "provider": "ravion",
       "name": "Ravion AWS EC2",
-      "label": "ravion/ee=runnersbench-use2/type=ec2-spot/instance_size=m9gd.xlarge/image=ubuntu-24/disk_cache=off",
-      "docker_label": "ravion/ee=runnersbench-use2/type=ec2-spot/instance_size=m9gd.xlarge/image=ubuntu-24/disk_cache=docker",
+      "label": "ravion/ee=rb-arm-apt-635c/type=ec2-spot/instance_size=m9gd.xlarge/image=ubuntu-24/disk_cache=off",
+      "docker_label": "ravion/ee=rb-arm-apt-635c/type=ec2-spot/instance_size=m9gd.xlarge/image=ubuntu-24/disk_cache=docker",
       "docker_cache": "ravion",
       "label_id": true,
       "arch": "arm64",
