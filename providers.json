@@ -262,8 +262,8 @@
     {
       "provider": "ravion",
       "name": "Ravion AWS Sandbox",
-      "label": "ravion/ee=rb-ubuntu26-635c-intel/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=off",
-      "docker_label": "ravion/ee=rb-ubuntu26-635c-intel/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=docker",
+      "label": "ravion/ee=rb-ubuntu26-635c-intel/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-26/disk_cache=off",
+      "docker_label": "ravion/ee=rb-ubuntu26-635c-intel/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-26/disk_cache=docker",
       "docker_cache": "ravion",
       "label_id": true,
       "arch": "x64",
@@ -277,8 +277,8 @@
     {
       "provider": "ravion",
       "name": "Ravion AWS Sandbox Metal",
-      "label": "ravion/ee=rb-ubuntu26-635c-amd/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=off",
-      "docker_label": "ravion/ee=rb-ubuntu26-635c-amd/type=sandbox/cpu=4/memory=16/interruptible=true/disk_cache=docker",
+      "label": "ravion/ee=rb-ubuntu26-635c-amd/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-26/disk_cache=off",
+      "docker_label": "ravion/ee=rb-ubuntu26-635c-amd/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-26/disk_cache=docker",
       "docker_cache": "ravion",
       "label_id": true,
       "arch": "x64",
