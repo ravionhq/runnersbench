@@ -271,7 +271,7 @@
       "billing": {
         "increment_seconds": 1
       },
-      "enabled": true,
+      "enabled": false,
       "pricing_caveat": "Runners run on AWS Spot instances (with On-Demand fallback) in your own AWS account, billed directly by AWS; the price adds a full host's share of 30-day average AWS Spot + EBS cost (which fluctuates, and an underfilled host costs more per job) to Ravion's $0.002/min fee. The first 10,000 runner minutes each month have no Ravion fee.",
       "notes": "Ubuntu 24.04. ravion.com. 4 vCPU, 16 GiB Firecracker microVM on m8azn.metal-12xl bare-metal EC2 Spot hosts (5.0 GHz AMD EPYC 9005, 48 physical cores, 192 GiB RAM, 2,000 GiB gp3 @ 80k IOPS / 2,000 MB/s) in us-east-2. Placeholder price uses $4.95504/hr * 30% Spot ($1.48651/hr) + $0.84932/hr gp3 / 8 jobs + $0.002/min pending exact host capacity.",
       "pricing_source": "https://www.ravion.com/pricing"
@@ -295,7 +295,7 @@
     },
     {
       "provider": "ravion",
-      "name": "Ravion M8azn EC2 Spot Ubuntu 24",
+      "name": "Ravion M8azn EC2 Spot Ubuntu 24 — retained Docker disk",
       "label": "ravion/ee=rb-azn-635c-ec24/type=ec2-spot/instance_size=m8azn.xlarge/image=ubuntu-24/disk_cache=off",
       "docker_label": "ravion/ee=rb-azn-635c-ec24/type=ec2-spot/instance_size=m8azn.xlarge/image=ubuntu-24/disk_cache=docker-azn-ec24",
       "docker_cache": "ravion",
@@ -308,6 +308,21 @@
       "enabled": true,
       "pricing_caveat": "Runners run on dedicated AWS EC2 Spot instances in your own AWS account, billed directly by AWS; the price adds 30-day average AWS Spot + EBS cost (which fluctuates) to Ravion's $0.002/min fee. The first 10,000 runner minutes each month have no Ravion fee.",
       "notes": "m8azn.xlarge EC2 Spot in us-east-2, Ubuntu 24.04. Baseline ARM price is a placeholder, not a measured M8azn cost.",
+      "pricing_source": "https://www.ravion.com/pricing"
+    },
+    {
+      "provider": "ravion",
+      "name": "Ravion M8azn EC2 Spot Ubuntu 24 — Buildx Actions cache",
+      "label": "ravion/ee=rb-azn-635c-ec24/type=ec2-spot/image=ubuntu-24/instance_size=m8azn.xlarge/disk_cache=off",
+      "label_id": true,
+      "arch": "x64",
+      "price_per_minute": 0.0038305,
+      "billing": {
+        "increment_seconds": 1
+      },
+      "enabled": true,
+      "pricing_caveat": "Experiment only. The ARM baseline price is a placeholder, not a measured M8azn cost.",
+      "notes": "Same raw Ohio Spot configuration as the retained-disk control. Label fields are reordered for distinct artifact slugs. Omitting docker_cache selects the standard docker-container builder and type=gha cache with no retained disk.",
       "pricing_source": "https://www.ravion.com/pricing"
     },
     {
