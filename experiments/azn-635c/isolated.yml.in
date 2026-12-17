@@ -1,0 +1,245 @@
+name: Isolated AZN Ubuntu 24
+on:
+  workflow_dispatch:
+    inputs:
+      storage:
+        type: choice
+        required: true
+        options: [disk, tmpfs]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: azn-tmpfs-635c-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    if: github.repository_id == 'REPLACE_WITH_ISOLATED_ID' && github.repository_id != '1482508487' && github.repository_id != '1463270239' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          ARM: ${{ inputs.storage }}
+        run: |
+          base=ravion/ee=rb-azn-tmpfs-635c/type=sandbox/cpu=4/memory=16/interruptible=true/image=ubuntu-24
+          case "$ARM" in
+            disk) ;;
+            tmpfs) base+=/tmpfs_workspace=true ;;
+            *) echo 'Invalid storage arm'; exit 1 ;;
+          esac
+          matrix=$(jq -cn --arg base "$base" --arg arm "$ARM" '{include: [range(1;4) | {
+            provider:"ravion",name:"M8azn Metal Ubuntu 24",arch:"x64",rep:.,slug:("azn-"+$arm),
+            label:($base+"/disk_cache=off"),docker_label:($base+"/disk_cache=docker"),docker_cache:"ravion"
+          }]}')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  bench:
+    needs: setup
+    # analyze.py matches this name against the GitHub API to get queue times.
+    name: ${{ matrix.label }} (${{ matrix.rep }})
+    runs-on: ${{ matrix.label }}/id=${{ github.run_id }}-${{ github.run_attempt }}-bench-${{ strategy.job-index }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.setup.outputs.matrix) }}
+    env:
+      CACHE_KEY: bench-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.slug }}-${{ matrix.rep }}
+    steps:
+      - &start
+        name: Start guest memory sampling
+        run: |
+          mkdir /tmp/azn-evidence
+          (
+            while ! test -e /tmp/azn-evidence/stop; do
+              awk '/^MemTotal:/ {total=$2} /^MemAvailable:/ {print systime(),total-$2,$2}' /proc/meminfo
+              sleep 1
+            done
+          ) </dev/null >/tmp/azn-evidence/memory-kib 2>&1 &
+          cat /proc/self/cgroup
+          cat /sys/fs/cgroup/memory.events || true
+      - uses: actions/checkout@v7
+      - &verify
+        name: Verify guest and both filesystems
+        env:
+          ARM: ${{ inputs.storage }}
+        run: |
+          . /etc/os-release
+          echo "$PRETTY_NAME $(uname -m)"
+          test "$ID:$VERSION_ID:$(uname -m)" = ubuntu:24.04:x86_64
+          findmnt -T "$GITHUB_WORKSPACE"
+          findmnt -T "$RUNNER_TEMP"
+          df -B1 "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+          checkout=$(findmnt -no FSTYPE -T "$GITHUB_WORKSPACE")
+          temp=$(findmnt -no FSTYPE -T "$RUNNER_TEMP")
+          case "$ARM:$GITHUB_JOB:$checkout:$temp" in
+            disk:*:ext4:ext4|tmpfs:*:tmpfs:tmpfs) ;;
+            tmpfs:docker-*:ext4:tmpfs) echo 'Kept disk: temp only, not tmpfs checkout' ;;
+            *) echo 'Unexpected storage or fallback'; exit 1 ;;
+          esac
+      - uses: jdx/mise-action@v5
+      # Cache steps can fail without stopping the job; run.py records the missing result as an error.
+      - name: Generate cache data
+        continue-on-error: true
+        run: |
+          echo "CACHE_DIR=$RUNNER_TEMP/cache-bench" >> "$GITHUB_ENV"
+          python bench/cache.py generate "$RUNNER_TEMP/cache-bench"
+      - name: Cache save
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CACHE_DIR }}
+          key: ${{ env.CACHE_KEY }}
+      - name: Clear cache data
+        continue-on-error: true
+        run: python bench/cache.py saved "$CACHE_DIR"
+      - name: Cache restore
+        id: restore
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CACHE_DIR }}
+          key: ${{ env.CACHE_KEY }}
+      - name: Check restored data
+        continue-on-error: true
+        run: python bench/cache.py restored "$CACHE_DIR" "${{ steps.restore.outputs.cache-hit }}"
+      - name: Benchmark
+        env:
+          RUNNER_SPEC: ${{ toJSON(matrix) }}
+        run: python bench/run.py --output "$RUNNER_TEMP/result.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ matrix.slug }}-${{ matrix.rep }}
+          path: ${{ runner.temp }}/result.json
+          if-no-files-found: error
+      - &validate
+        name: Validate recorded workload results
+        env:
+          EXPECTED_SLUG: ${{ matrix.slug }}
+          EXPECTED_REP: ${{ matrix.rep }}
+        run: |
+          python - <<'PY'
+          import json, math, os
+          from pathlib import Path
+          from analyze.analyze import METRICS
+
+          job = os.environ['GITHUB_JOB']
+          filename = {'bench': 'result.json', 'docker-cold': 'docker-cold.json', 'docker-cached': 'docker.json'}[job]
+          result = json.loads((Path(os.environ['RUNNER_TEMP']) / filename).read_text())
+          spec = result['spec'] if job == 'bench' else result
+          if (spec['slug'], spec['rep']) != (os.environ['EXPECTED_SLUG'], int(os.environ['EXPECTED_REP'])):
+              raise SystemExit('Wrong arm or repetition')
+          if job == 'bench':
+              excluded = {'ci_job', 'ci_cost', 'queue', 'docker_build', 'docker_cached'}
+              metrics = {key: extract(result) for key, _, extract, _ in METRICS if key not in excluded}
+              records = result['benchmarks']
+          else:
+              records = {'docker': result}
+              if result['cache'] != 'ravion':
+                  raise SystemExit('Wrong Docker cache')
+              metrics = {'cold': result.get('build_seconds')}
+              if job == 'docker-cached':
+                  metrics['cached'] = result.get('cached_seconds')
+          invalid = [key for key, value in metrics.items() if type(value) not in (int, float) or not math.isfinite(value) or value <= 0]
+          errors = {key: value['error'] for key, value in records.items() if 'error' in value}
+          if errors or invalid:
+              raise SystemExit(f'Workload errors: {errors}; missing or invalid metrics: {invalid}')
+          PY
+      - name: Delete the cache
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python bench/cache.py delete "$CACHE_KEY"
+      - &finish
+        name: Record peak and pressure even on failure
+        if: always()
+        run: |
+          cd /tmp/azn-evidence
+          touch stop
+          awk 'NF==3 && $2>peak {peak=$2} END {print "sampled peak used KiB:",peak; if (!peak) exit 1}' memory-kib
+          for file in /sys/fs/cgroup/memory.{peak,max,events} /proc/pressure/memory; do
+            if test -r "$file"; then echo "$file"; cat "$file"; fi
+          done
+          df -B1 "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
+      - &evidence
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: memory-${{ github.job }}-${{ matrix.slug }}-${{ matrix.rep }}
+          path: /tmp/azn-evidence/memory-kib
+          if-no-files-found: error
+
+  docker-cold:
+    needs: setup
+    name: docker cold ${{ matrix.label }} (${{ matrix.rep }})
+    # Ravion's docker_label ends in a disk_cache key; adding the rep gives the cold and cached jobs of one rep
+    # a kept disk of their own, which Ravion scopes to this run and attempt, so nothing carries over between runs.
+    runs-on: ${{ matrix.docker_label }}-${{ matrix.rep }}/id=${{ github.run_id }}-${{ github.run_attempt }}-docker-cold-${{ strategy.job-index }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.setup.outputs.matrix) }}
+    env:
+      DOCKER_SCOPE: docker-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.slug }}-${{ matrix.rep }}
+      DOCKER_CACHE: ${{ matrix.docker_cache }}
+    steps:
+      - *start
+      - uses: actions/checkout@v7
+      - *verify
+      - uses: jdx/mise-action@v5
+      - name: Cold build
+        env:
+          BENCH_SLUG: ${{ matrix.slug }}
+          BENCH_REP: ${{ matrix.rep }}
+        run: python bench/docker.py cold "$DOCKER_SCOPE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docker-cold-${{ matrix.slug }}-${{ matrix.rep }}
+          path: ${{ runner.temp }}/docker-cold.json
+          if-no-files-found: error
+      - *validate
+      - *finish
+      - *evidence
+
+  docker-cached:
+    needs: [setup, docker-cold]
+    if: ${{ !cancelled() && needs.setup.result == 'success' }}
+    name: docker cached ${{ matrix.label }} (${{ matrix.rep }})
+    runs-on: ${{ matrix.docker_label }}-${{ matrix.rep }}/id=${{ github.run_id }}-${{ github.run_attempt }}-docker-cached-${{ strategy.job-index }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.setup.outputs.matrix) }}
+    env:
+      DOCKER_SCOPE: docker-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.slug }}-${{ matrix.rep }}
+      DOCKER_CACHE: ${{ matrix.docker_cache }}
+    steps:
+      - *start
+      - uses: actions/checkout@v7
+      - *verify
+      - uses: jdx/mise-action@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: docker-cold-${{ matrix.slug }}-${{ matrix.rep }}
+          path: ${{ runner.temp }}/cold
+      - name: Cached build
+        env:
+          BENCH_SLUG: ${{ matrix.slug }}
+          BENCH_REP: ${{ matrix.rep }}
+        run: python bench/docker.py cached "$DOCKER_SCOPE" "$RUNNER_TEMP/cold/docker-cold.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docker-${{ matrix.slug }}-${{ matrix.rep }}
+          path: ${{ runner.temp }}/docker.json
+          if-no-files-found: error
+      - *validate
+      - *finish
+      - *evidence
