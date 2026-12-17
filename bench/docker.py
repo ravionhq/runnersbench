@@ -64,6 +64,25 @@ def build(path, *args):
     return time.monotonic() - start, log
 
 
+def cold_phases(log):
+    """Pair interleaved BuildKit vertices by ID. Durations overlap; never sum them for scoring."""
+    prefixes = ("load metadata", "load build context", "FROM", "RUN apk", DEPS_STEP,
+                "RUN npm install", "RUN npm run deploy", "RUN mix release", "COPY")
+    phases = {}
+    for line in log.splitlines():
+        header = re.match(r"^(#\d+) \[([\w ./_-]+)\] (.*)$", line)
+        if header:
+            vertex, stage, command = header.groups()
+            for prefix in prefixes:
+                if command.startswith(prefix):
+                    phases[vertex] = (stage, prefix)
+                    break
+        done = re.fullmatch(r"(#\d+) DONE (\d+(?:\.\d+)?s)", line)
+        if done and done[1] in phases:
+            stage, prefix = phases.pop(done[1])
+            yield f"Cold BuildKit {done[1]} [{stage}] {prefix}: {done[2]}"
+
+
 def cache_hosts():
     """Where type=gha sends the layers; providers with their own Actions cache point these at it."""
     urls = [os.environ.get("DOCKER_CACHE_URL"), os.environ.get("ACTIONS_RESULTS_URL"), os.environ.get("ACTIONS_CACHE_URL")]
@@ -96,13 +115,14 @@ def write(name, result):
 
 
 def cold(scope):
+    cold_log = ""
     result = {"image": IMAGE, "cache": os.environ.get("DOCKER_CACHE", "gha")}
     if GHA:
         result["cache_hosts"] = cache_hosts()
     try:
         path = fetch(result)
         # --no-cache because some providers' builders keep layers from earlier runs.
-        result["build_seconds"], _ = build(path, "--no-cache")
+        result["build_seconds"], cold_log = build(path, "--no-cache")
         if GHA:
             # Saving to the Actions cache isn't part of the timed build: rerun from the local cache to export it.
             # Concurrent jobs upload the same base image layers; some cache servers reject all but the first.
@@ -117,6 +137,8 @@ def cold(scope):
     except Exception as e:
         result["error"] = str(e)
     write("docker-cold.json", result)
+    for phase in cold_phases(cold_log):
+        print(phase, file=sys.stderr)
 
 
 def cached(scope, cold_path):

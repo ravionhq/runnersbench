@@ -35,7 +35,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: benchmark
+  group: benchmark-azn-635c
   cancel-in-progress: false
 
 jobs:
